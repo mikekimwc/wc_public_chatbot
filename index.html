@@ -135,17 +135,27 @@
       return true;
     }
 
-    window.addEventListener('DOMContentLoaded', () => {
-      // Auto-open the widget immediately (no visible page to linger on)
-      const trigger = document.getElementById('searchWidgetTrigger');
-      if (trigger) trigger.click();
-
-      // Poll until widget shadow root is ready
+    window.addEventListener('load', () => {
+      // Poll until the widget custom element is defined and its shadow root exists,
+      // then open it and inject styles
       let attempts = 0;
       const interval = setInterval(() => {
         attempts++;
-        if (init() || attempts >= 50) clearInterval(interval);
-      }, 200);
+
+        const trigger = document.getElementById('searchWidgetTrigger');
+        const widget = document.querySelector('gen-search-widget');
+
+        // Wait until the widget is upgraded (shadow root present) before clicking
+        if (trigger && widget && widget.shadowRoot) {
+          trigger.click();
+          init();
+          clearInterval(interval);
+        } else if (attempts >= 100) {
+          // Fallback: just click anyway after ~10 seconds
+          if (trigger) trigger.click();
+          clearInterval(interval);
+        }
+      }, 100);
     });
   </script>
 
