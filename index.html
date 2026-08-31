@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Google AI Chatbot Test</title>
+  <title>Google AI Chatbot Test Sandbox</title>
   <style>
     body {
       font-family: Arial, sans-serif;
@@ -16,33 +16,35 @@
 <body>
 
   <h1>AI Search Sandbox</h1>
-  <p>Click the launcher button in the bottom right corner to test the widget.</p>
+  <p>The chatbot interface opens automatically below.</p>
 
-  <!-- Floating Launcher Container -->
-  <div style="position: fixed; bottom: 20px; right: 20px; z-index: 999999;">
-    <input 
-      type="text" 
-      id="searchWidgetTrigger" 
-      placeholder="💬 Ask AI Search..." 
-      style="
-        background-color: #000000;
-        color: #ffffff;
-        border: none;
-        padding: 12px 20px;
-        border-radius: 30px;
-        font-size: 14px;
-        font-weight: bold;
-        cursor: pointer;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.25);
-      "
-    />
+  <!-- Google Gen Search Custom Element (Trigger is hidden since auto-opened) -->
+  <input 
+    type="text" 
+    id="searchWidgetTrigger" 
+    style="display: none;" 
+  />
 
-    <gen-search-widget
-      configId="9328a1e0-2c00-49cf-a0e7-5c4094ebfbc4"
-      triggerId="searchWidgetTrigger">
-    </gen-search-widget>
-  </div>
+  <gen-search-widget
+    configId="9328a1e0-2c00-49cf-a0e7-5c4094ebfbc4"
+    triggerId="searchWidgetTrigger">
+  </gen-search-widget>
 
+  <!-- Google Widget JS Client Library -->
   <script src="https://cloud.google.com/ai/gen-app-builder/client?hl=en_US"></script>
+
+  <!-- Script to Auto-Trigger Widget on Page Load -->
+  <script>
+    window.addEventListener('DOMContentLoaded', () => {
+      // Wait briefly for the Google custom element script to bind to the DOM
+      setTimeout(() => {
+        const trigger = document.getElementById('searchWidgetTrigger');
+        if (trigger) {
+          trigger.click();
+        }
+      }, 500);
+    });
+  </script>
+
 </body>
 </html>
