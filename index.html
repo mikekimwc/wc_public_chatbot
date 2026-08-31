@@ -10,14 +10,26 @@
       padding: 0;
       background-color: #f4f4f9;
     }
+
+    /* Visually hidden but not display:none — browsers will still fire click events on it */
+    #searchWidgetTrigger {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+      border: none;
+      padding: 0;
+    }
   </style>
 </head>
 <body>
 
-  <input 
-    type="text" 
-    id="searchWidgetTrigger" 
-    style="display: none;" 
+  <input
+    type="text"
+    id="searchWidgetTrigger"
   />
 
   <gen-search-widget
@@ -135,27 +147,37 @@
       return true;
     }
 
-    window.addEventListener('load', () => {
-      // Poll until the widget custom element is defined and its shadow root exists,
-      // then open it and inject styles
-      let attempts = 0;
-      const interval = setInterval(() => {
-        attempts++;
+    function openWidget() {
+      const trigger = document.getElementById('searchWidgetTrigger');
+      if (!trigger) return false;
 
-        const trigger = document.getElementById('searchWidgetTrigger');
-        const widget = document.querySelector('gen-search-widget');
+      // Try multiple event types — the Google widget may listen on focus or click
+      trigger.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      trigger.dispatchEvent(new FocusEvent('focus', { bubbles: true }));
+      trigger.focus();
+      return true;
+    }
 
-        // Wait until the widget is upgraded (shadow root present) before clicking
-        if (trigger && widget && widget.shadowRoot) {
-          trigger.click();
+    // Wait for the custom element to be fully defined and upgraded
+    customElements.whenDefined('gen-search-widget').then(() => {
+      const widget = document.querySelector('gen-search-widget');
+
+      // Use a MutationObserver to detect when the shadow root appears
+      let shadowCheckInterval = setInterval(() => {
+        if (widget && widget.shadowRoot) {
+          clearInterval(shadowCheckInterval);
           init();
-          clearInterval(interval);
-        } else if (attempts >= 100) {
-          // Fallback: just click anyway after ~10 seconds
-          if (trigger) trigger.click();
-          clearInterval(interval);
+          // Small delay to let the widget finish internal setup before opening
+          setTimeout(openWidget, 300);
         }
-      }, 100);
+      }, 50);
+
+      // Hard fallback after 8 seconds
+      setTimeout(() => {
+        clearInterval(shadowCheckInterval);
+        openWidget();
+        init();
+      }, 8000);
     });
   </script>
 
