@@ -3,20 +3,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Google AI Chatbot Test Sandbox</title>
+  <title>AI Chatbot</title>
   <style>
     body {
-      font-family: Arial, sans-serif;
-      padding: 40px;
+      margin: 0;
+      padding: 0;
       background-color: #f4f4f9;
-      text-align: center;
     }
   </style>
 </head>
 <body>
-
-  <h1>AI Search Sandbox</h1>
-  <p>The chatbot interface opens automatically below.</p>
 
   <input 
     type="text" 
@@ -60,7 +56,6 @@
       }
     `;
 
-    // Tracks which shadow roots have already been injected to avoid duplicates
     const injected = new WeakSet();
 
     function injectStyle(shadowRoot) {
@@ -71,7 +66,6 @@
       injected.add(shadowRoot);
     }
 
-    // Walk every shadow root in the subtree and inject styles
     function injectAll(root) {
       if (!root) return;
       root.querySelectorAll('*').forEach(el => {
@@ -82,7 +76,6 @@
       });
     }
 
-    // Observe a shadow root for new children and inject into any new shadow roots
     function observeShadowRoot(shadowRoot) {
       if (!shadowRoot || injected.has(shadowRoot)) return;
       injectStyle(shadowRoot);
@@ -103,11 +96,9 @@
       const widget = document.querySelector('gen-search-widget');
       if (!widget || !widget.shadowRoot) return false;
 
-      // Inject into everything currently in the DOM
       injectStyle(widget.shadowRoot);
       injectAll(widget.shadowRoot);
 
-      // Set up deep observers so any new shadow roots created on search also get styled
       observeShadowRoot(widget.shadowRoot);
       widget.shadowRoot.querySelectorAll('*').forEach(el => {
         if (el.shadowRoot) observeShadowRoot(el.shadowRoot);
@@ -117,11 +108,9 @@
     }
 
     window.addEventListener('DOMContentLoaded', () => {
-      // Auto-open the widget
-      setTimeout(() => {
-        const trigger = document.getElementById('searchWidgetTrigger');
-        if (trigger) trigger.click();
-      }, 500);
+      // Auto-open the widget immediately (no visible page to linger on)
+      const trigger = document.getElementById('searchWidgetTrigger');
+      if (trigger) trigger.click();
 
       // Poll until widget shadow root is ready
       let attempts = 0;
