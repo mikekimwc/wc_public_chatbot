@@ -34,36 +34,53 @@
   <script src="https://cloud.google.com/ai/gen-app-builder/client?hl=en_US"></script>
 
   <script>
-    // Inject CSS into the widget's shadow DOM to hide the Type dropdown.
-    // The widget loads asynchronously, so we poll until the shadow root is ready.
+    // Injects a style into a given shadow root
+    function injectHideStyle(shadowRoot, css) {
+      const style = document.createElement('style');
+      style.textContent = css;
+      shadowRoot.appendChild(style);
+    }
+
+    // The Type button lives inside multiple nested shadow roots:
+    //   gen-search-widget
+    //     > ucs-search-toolbar (shadow)
+    //       > ucs-datasource-filters (shadow)
+    //         > ucs-menu-select (shadow)
+    //           > span.dropdown  <-- hide this
     function hideTypeDropdown() {
+      // Level 1: gen-search-widget shadow root
       const widget = document.querySelector('gen-search-widget');
       if (!widget || !widget.shadowRoot) return false;
 
-      const style = document.createElement('style');
-      style.textContent = `
-        /* Hide the Type selector dropdown and its label */
-        [class*="type-select"],
-        [class*="typeSelect"],
-        [class*="type-dropdown"],
-        [class*="typeDropdown"],
-        [class*="search-type"],
-        [class*="searchType"],
-        .type-selector,
-        .query-type,
-        select[name="type"],
-        select[aria-label*="Type"],
-        select[aria-label*="type"],
-        label[for*="type"],
-        label[for*="Type"],
-        /* Broader fallback: hides any standalone <select> in the widget header/toolbar */
-        .widget-header select,
-        .toolbar select,
-        .search-bar select {
+      // Level 2: ucs-search-toolbar inside widget shadow
+      const toolbar = widget.shadowRoot.querySelector('ucs-search-toolbar');
+      if (!toolbar || !toolbar.shadowRoot) return false;
+
+      // Level 3: ucs-datasource-filters inside toolbar shadow
+      const filters = toolbar.shadowRoot.querySelector('ucs-datasource-filters');
+      if (!filters || !filters.shadowRoot) return false;
+
+      // Level 4: ucs-menu-select inside filters shadow — hide the whole thing
+      // This covers span.dropdown > md-outlined-button[title="Type"]
+      injectHideStyle(filters.shadowRoot, `
+        ucs-menu-select,
+        .filters-container {
           display: none !important;
         }
-      `;
-      widget.shadowRoot.appendChild(style);
+      `);
+
+      // Also hide at the ucs-menu-select shadow level for good measure
+      const menuSelect = filters.shadowRoot.querySelector('ucs-menu-select');
+      if (menuSelect && menuSelect.shadowRoot) {
+        injectHideStyle(menuSelect.shadowRoot, `
+          span.dropdown,
+          md-outlined-button[title="Type"],
+          :host {
+            display: none !important;
+          }
+        `);
+      }
+
       return true;
     }
 
@@ -71,14 +88,12 @@
     window.addEventListener('DOMContentLoaded', () => {
       setTimeout(() => {
         const trigger = document.getElementById('searchWidgetTrigger');
-        if (trigger) {
-          trigger.click();
-        }
+        if (trigger) trigger.click();
       }, 500);
 
-      // Poll for the shadow root to become available (widget loads async)
+      // Poll until all shadow roots are ready (widget loads async)
       let attempts = 0;
-      const maxAttempts = 40; // 8 seconds total
+      const maxAttempts = 50; // 10 seconds total
       const interval = setInterval(() => {
         attempts++;
         const done = hideTypeDropdown();
