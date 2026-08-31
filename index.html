@@ -29,29 +29,57 @@
 
   <script>
     const HIDE_CSS = `
-      /* Type dropdown */
+      /* Type dropdown button and its container */
       ucs-datasource-filters,
-      ucs-menu-select {
+      ucs-menu-select,
+      [data-testid="datasource-filter"],
+      .datasource-filter-container {
         display: none !important;
       }
 
-      /* Sources panel button (show-search-results-container / md-outlined-button) */
-      .show-search-results-container {
+      /* Sources panel toggle button */
+      .show-search-results-container,
+      ucs-show-search-results-button,
+      [data-testid="show-search-results-button"] {
         display: none !important;
       }
 
-      /* The entire search results panel (source document list) */
-      ucs-search-results {
+      /* The entire search results / source cards panel at the bottom */
+      ucs-search-results,
+      ucs-search-result,
+      .search-results-container,
+      [data-testid="search-results"] {
         display: none !important;
       }
 
       /* Answer footer (thumbs up/down, copy, Sources button) */
-      ucs-answer-footer {
+      ucs-answer-footer,
+      .answer-footer,
+      [data-testid="answer-footer"] {
         display: none !important;
       }
 
-      /* Citation chips inline in the answer text */
-      ucs-citation-chips {
+      /* Inline citation chips/links inside answer text */
+      ucs-citation-chips,
+      ucs-citation-chip,
+      .citation-chip,
+      .citation-chips-container,
+      [data-testid="citation-chip"],
+      [data-testid="citation-chips"] {
+        display: none !important;
+      }
+
+      /* Inline superscript citation links (W icon badges) */
+      ucs-inline-citation,
+      .inline-citation,
+      [data-testid="inline-citation"] {
+        display: none !important;
+      }
+
+      /* Any remaining source reference links rendered inside answer body */
+      ucs-answer-citation,
+      .answer-citation,
+      [data-testid="answer-citation"] {
         display: none !important;
       }
     `;
