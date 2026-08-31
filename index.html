@@ -18,7 +18,6 @@
   <h1>AI Search Sandbox</h1>
   <p>The chatbot interface opens automatically below.</p>
 
-  <!-- Google Gen Search Custom Element (Trigger is hidden since auto-opened) -->
   <input 
     type="text" 
     id="searchWidgetTrigger" 
@@ -30,67 +29,90 @@
     triggerId="searchWidgetTrigger">
   </gen-search-widget>
 
-  <!-- Google Widget JS Client Library -->
   <script src="https://cloud.google.com/ai/gen-app-builder/client?hl=en_US"></script>
 
   <script>
-    // Injects a <style> block into a given shadow root
-    function injectStyle(shadowRoot, css) {
-      const style = document.createElement('style');
-      style.textContent = css;
-      shadowRoot.appendChild(style);
-    }
-
-    // Recursively walks every shadow root in the subtree and injects CSS
-    function injectIntoAllShadowRoots(root, css) {
-      if (!root) return;
-      const elements = root.querySelectorAll('*');
-      elements.forEach(el => {
-        if (el.shadowRoot) {
-          injectStyle(el.shadowRoot, css);
-          injectIntoAllShadowRoots(el.shadowRoot, css);
-        }
-      });
-    }
-
-    // CSS to hide the Type dropdown, Sources button, answer footer, and citation links
     const HIDE_CSS = `
-      /* ---------- Type dropdown ---------- */
-      ucs-menu-select,
-      .filters-container,
-      span.dropdown,
-      md-outlined-button[title="Type"] {
+      /* Type dropdown */
+      ucs-datasource-filters,
+      ucs-menu-select {
         display: none !important;
       }
 
-      /* ---------- "Sources" button ---------- */
-      .show-search-results-container,
-      md-outlined-button[data-test-id="open-sources-panel-button"] {
+      /* Sources panel button (show-search-results-container / md-outlined-button) */
+      .show-search-results-container {
         display: none !important;
       }
 
-      /* ---------- Answer footer (contains Sources button) ---------- */
+      /* The entire search results panel (source document list) */
+      ucs-search-results {
+        display: none !important;
+      }
+
+      /* Answer footer (thumbs up/down, copy, Sources button) */
       ucs-answer-footer {
         display: none !important;
       }
 
-      /* ---------- Citation / source link items ---------- */
-      li.item.item-doc.citation,
-      li.item.citation,
-      .citation,
-      a.clickable.citation,
-      .header.citation {
+      /* Citation chips inline in the answer text */
+      ucs-citation-chips {
         display: none !important;
       }
     `;
 
-    function applyHides() {
+    // Tracks which shadow roots have already been injected to avoid duplicates
+    const injected = new WeakSet();
+
+    function injectStyle(shadowRoot) {
+      if (!shadowRoot || injected.has(shadowRoot)) return;
+      const style = document.createElement('style');
+      style.textContent = HIDE_CSS;
+      shadowRoot.appendChild(style);
+      injected.add(shadowRoot);
+    }
+
+    // Walk every shadow root in the subtree and inject styles
+    function injectAll(root) {
+      if (!root) return;
+      root.querySelectorAll('*').forEach(el => {
+        if (el.shadowRoot) {
+          injectStyle(el.shadowRoot);
+          injectAll(el.shadowRoot);
+        }
+      });
+    }
+
+    // Observe a shadow root for new children and inject into any new shadow roots
+    function observeShadowRoot(shadowRoot) {
+      if (!shadowRoot || injected.has(shadowRoot)) return;
+      injectStyle(shadowRoot);
+
+      const obs = new MutationObserver(() => {
+        injectStyle(shadowRoot);
+        shadowRoot.querySelectorAll('*').forEach(el => {
+          if (el.shadowRoot && !injected.has(el.shadowRoot)) {
+            observeShadowRoot(el.shadowRoot);
+          }
+        });
+      });
+
+      obs.observe(shadowRoot, { childList: true, subtree: true });
+    }
+
+    function init() {
       const widget = document.querySelector('gen-search-widget');
       if (!widget || !widget.shadowRoot) return false;
 
-      // Inject into the top-level shadow root and all descendants
-      injectStyle(widget.shadowRoot, HIDE_CSS);
-      injectIntoAllShadowRoots(widget.shadowRoot, HIDE_CSS);
+      // Inject into everything currently in the DOM
+      injectStyle(widget.shadowRoot);
+      injectAll(widget.shadowRoot);
+
+      // Set up deep observers so any new shadow roots created on search also get styled
+      observeShadowRoot(widget.shadowRoot);
+      widget.shadowRoot.querySelectorAll('*').forEach(el => {
+        if (el.shadowRoot) observeShadowRoot(el.shadowRoot);
+      });
+
       return true;
     }
 
@@ -101,26 +123,12 @@
         if (trigger) trigger.click();
       }, 500);
 
-      // Initial poll to inject styles as soon as shadow roots are available
+      // Poll until widget shadow root is ready
       let attempts = 0;
-      const maxAttempts = 50; // 10 seconds
       const interval = setInterval(() => {
         attempts++;
-        const done = applyHides();
-        if (done || attempts >= maxAttempts) clearInterval(interval);
+        if (init() || attempts >= 50) clearInterval(interval);
       }, 200);
-
-      // MutationObserver to re-apply styles whenever the widget re-renders
-      // (e.g. after a search result loads new shadow DOM nodes)
-      const observer = new MutationObserver(() => {
-        applyHides();
-      });
-
-      // Start observing once the widget is in the DOM
-      const widgetEl = document.querySelector('gen-search-widget');
-      if (widgetEl) {
-        observer.observe(widgetEl, { childList: true, subtree: true });
-      }
     });
   </script>
 
