@@ -34,73 +34,93 @@
   <script src="https://cloud.google.com/ai/gen-app-builder/client?hl=en_US"></script>
 
   <script>
-    // Injects a style into a given shadow root
-    function injectHideStyle(shadowRoot, css) {
+    // Injects a <style> block into a given shadow root
+    function injectStyle(shadowRoot, css) {
       const style = document.createElement('style');
       style.textContent = css;
       shadowRoot.appendChild(style);
     }
 
-    // The Type button lives inside multiple nested shadow roots:
-    //   gen-search-widget
-    //     > ucs-search-toolbar (shadow)
-    //       > ucs-datasource-filters (shadow)
-    //         > ucs-menu-select (shadow)
-    //           > span.dropdown  <-- hide this
-    function hideTypeDropdown() {
-      // Level 1: gen-search-widget shadow root
+    // Recursively walks every shadow root in the subtree and injects CSS
+    function injectIntoAllShadowRoots(root, css) {
+      if (!root) return;
+      const elements = root.querySelectorAll('*');
+      elements.forEach(el => {
+        if (el.shadowRoot) {
+          injectStyle(el.shadowRoot, css);
+          injectIntoAllShadowRoots(el.shadowRoot, css);
+        }
+      });
+    }
+
+    // CSS to hide the Type dropdown, Sources button, answer footer, and citation links
+    const HIDE_CSS = `
+      /* ---------- Type dropdown ---------- */
+      ucs-menu-select,
+      .filters-container,
+      span.dropdown,
+      md-outlined-button[title="Type"] {
+        display: none !important;
+      }
+
+      /* ---------- "Sources" button ---------- */
+      .show-search-results-container,
+      md-outlined-button[data-test-id="open-sources-panel-button"] {
+        display: none !important;
+      }
+
+      /* ---------- Answer footer (contains Sources button) ---------- */
+      ucs-answer-footer {
+        display: none !important;
+      }
+
+      /* ---------- Citation / source link items ---------- */
+      li.item.item-doc.citation,
+      li.item.citation,
+      .citation,
+      a.clickable.citation,
+      .header.citation {
+        display: none !important;
+      }
+    `;
+
+    function applyHides() {
       const widget = document.querySelector('gen-search-widget');
       if (!widget || !widget.shadowRoot) return false;
 
-      // Level 2: ucs-search-toolbar inside widget shadow
-      const toolbar = widget.shadowRoot.querySelector('ucs-search-toolbar');
-      if (!toolbar || !toolbar.shadowRoot) return false;
-
-      // Level 3: ucs-datasource-filters inside toolbar shadow
-      const filters = toolbar.shadowRoot.querySelector('ucs-datasource-filters');
-      if (!filters || !filters.shadowRoot) return false;
-
-      // Level 4: ucs-menu-select inside filters shadow — hide the whole thing
-      // This covers span.dropdown > md-outlined-button[title="Type"]
-      injectHideStyle(filters.shadowRoot, `
-        ucs-menu-select,
-        .filters-container {
-          display: none !important;
-        }
-      `);
-
-      // Also hide at the ucs-menu-select shadow level for good measure
-      const menuSelect = filters.shadowRoot.querySelector('ucs-menu-select');
-      if (menuSelect && menuSelect.shadowRoot) {
-        injectHideStyle(menuSelect.shadowRoot, `
-          span.dropdown,
-          md-outlined-button[title="Type"],
-          :host {
-            display: none !important;
-          }
-        `);
-      }
-
+      // Inject into the top-level shadow root and all descendants
+      injectStyle(widget.shadowRoot, HIDE_CSS);
+      injectIntoAllShadowRoots(widget.shadowRoot, HIDE_CSS);
       return true;
     }
 
-    // Auto-open the widget on page load
     window.addEventListener('DOMContentLoaded', () => {
+      // Auto-open the widget
       setTimeout(() => {
         const trigger = document.getElementById('searchWidgetTrigger');
         if (trigger) trigger.click();
       }, 500);
 
-      // Poll until all shadow roots are ready (widget loads async)
+      // Initial poll to inject styles as soon as shadow roots are available
       let attempts = 0;
-      const maxAttempts = 50; // 10 seconds total
+      const maxAttempts = 50; // 10 seconds
       const interval = setInterval(() => {
         attempts++;
-        const done = hideTypeDropdown();
-        if (done || attempts >= maxAttempts) {
-          clearInterval(interval);
-        }
+        const done = applyHides();
+        if (done || attempts >= maxAttempts) clearInterval(interval);
       }, 200);
+
+      // MutationObserver to re-apply styles whenever the widget re-renders
+      // (e.g. after a search result loads new shadow DOM nodes)
+      const observer = new MutationObserver(() => {
+        applyHides();
+      });
+
+      // Start observing once the widget is in the DOM
+      const widgetEl = document.querySelector('gen-search-widget');
+      if (widgetEl) {
+        observer.observe(widgetEl, { childList: true, subtree: true });
+      }
     });
   </script>
 
