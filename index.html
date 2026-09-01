@@ -3,181 +3,309 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AI Chatbot</title>
+  <title>World Centric Assistant</title>
   <style>
+    *, *::before, *::after { box-sizing: border-box; }
+
     body {
       margin: 0;
-      padding: 0;
-      background-color: #f4f4f9;
+      font-family: Arial, sans-serif;
+      background: #f4f4f9;
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
     }
 
-    /* Visually hidden but not display:none — browsers will still fire click events on it */
-    #searchWidgetTrigger {
+    /* ── Header ── */
+    #header {
+      background: #ffffff;
+      border-bottom: 1px solid #e0e0e0;
+      padding: 14px 20px;
+      font-size: 16px;
+      font-weight: 600;
+      color: #333;
+    }
+
+    /* ── Chat area ── */
+    #chat {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .bubble {
+      max-width: 75%;
+      padding: 12px 16px;
+      border-radius: 18px;
+      line-height: 1.55;
+      font-size: 15px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .bubble.user {
+      align-self: flex-end;
+      background: #1a73e8;
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+
+    .bubble.bot {
+      align-self: flex-start;
+      background: #ffffff;
+      color: #333;
+      border: 1px solid #e0e0e0;
+      border-bottom-left-radius: 4px;
+    }
+
+    .bubble.bot.thinking {
+      color: #999;
+      font-style: italic;
+    }
+
+    /* ── Input bar ── */
+    #inputbar {
+      display: flex;
+      gap: 8px;
+      padding: 12px 16px;
+      background: #ffffff;
+      border-top: 1px solid #e0e0e0;
+    }
+
+    #userinput {
+      flex: 1;
+      padding: 10px 14px;
+      border: 1px solid #ccc;
+      border-radius: 24px;
+      font-size: 15px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    #userinput:focus { border-color: #1a73e8; }
+
+    #sendbtn {
+      background: #1a73e8;
+      color: #fff;
+      border: none;
+      border-radius: 24px;
+      padding: 10px 20px;
+      font-size: 15px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    #sendbtn:hover { background: #1558b0; }
+    #sendbtn:disabled { background: #aaa; cursor: default; }
+
+    /* ── Hidden Google widget container ── */
+    #widget-container {
       position: fixed;
-      top: 0;
-      left: 0;
+      top: -9999px;
+      left: -9999px;
       width: 1px;
       height: 1px;
-      opacity: 0;
+      overflow: hidden;
       pointer-events: none;
-      border: none;
-      padding: 0;
+      opacity: 0;
     }
   </style>
 </head>
 <body>
 
-  <input
-    type="text"
-    id="searchWidgetTrigger"
-  />
+  <div id="header">World Centric Assistant</div>
 
-  <gen-search-widget
-    configId="9328a1e0-2c00-49cf-a0e7-5c4094ebfbc4"
-    triggerId="searchWidgetTrigger">
-  </gen-search-widget>
+  <div id="chat"></div>
+
+  <div id="inputbar">
+    <input id="userinput" type="text" placeholder="Ask a question…" autocomplete="off" />
+    <button id="sendbtn">Send</button>
+  </div>
+
+  <!-- Google widget lives completely off-screen; we only use it as a data source -->
+  <div id="widget-container">
+    <input type="text" id="searchWidgetTrigger" />
+    <gen-search-widget
+      configId="9328a1e0-2c00-49cf-a0e7-5c4094ebfbc4"
+      triggerId="searchWidgetTrigger">
+    </gen-search-widget>
+  </div>
 
   <script src="https://cloud.google.com/ai/gen-app-builder/client?hl=en_US"></script>
 
   <script>
-    const HIDE_CSS = `
-      /* Type dropdown button and its container */
-      ucs-datasource-filters,
-      ucs-menu-select,
-      [data-testid="datasource-filter"],
-      .datasource-filter-container {
-        display: none !important;
-      }
+    // ── Helpers ──────────────────────────────────────────────────────────────
 
-      /* Sources panel toggle button */
-      .show-search-results-container,
-      ucs-show-search-results-button,
-      [data-testid="show-search-results-button"] {
-        display: none !important;
-      }
+    const chat     = document.getElementById('chat');
+    const input    = document.getElementById('userinput');
+    const sendBtn  = document.getElementById('sendbtn');
+    const trigger  = document.getElementById('searchWidgetTrigger');
+    const widget   = document.querySelector('gen-search-widget');
 
-      /* The entire search results / source cards panel at the bottom */
-      ucs-search-results,
-      ucs-search-result,
-      .search-results-container,
-      [data-testid="search-results"] {
-        display: none !important;
-      }
-
-      /* Answer footer (thumbs up/down, copy, Sources button) */
-      ucs-answer-footer,
-      .answer-footer,
-      [data-testid="answer-footer"] {
-        display: none !important;
-      }
-
-      /* Inline citation chips/links inside answer text */
-      ucs-citation-chips,
-      ucs-citation-chip,
-      .citation-chip,
-      .citation-chips-container,
-      [data-testid="citation-chip"],
-      [data-testid="citation-chips"] {
-        display: none !important;
-      }
-
-      /* Inline superscript citation links (W icon badges) */
-      ucs-inline-citation,
-      .inline-citation,
-      [data-testid="inline-citation"] {
-        display: none !important;
-      }
-
-      /* Any remaining source reference links rendered inside answer body */
-      ucs-answer-citation,
-      .answer-citation,
-      [data-testid="answer-citation"] {
-        display: none !important;
-      }
-    `;
-
-    const injected = new WeakSet();
-
-    function injectStyle(shadowRoot) {
-      if (!shadowRoot || injected.has(shadowRoot)) return;
-      const style = document.createElement('style');
-      style.textContent = HIDE_CSS;
-      shadowRoot.appendChild(style);
-      injected.add(shadowRoot);
+    function addBubble(text, role, id) {
+      const div = document.createElement('div');
+      div.className = `bubble ${role}`;
+      if (id) div.id = id;
+      div.textContent = text;
+      chat.appendChild(div);
+      chat.scrollTop = chat.scrollHeight;
+      return div;
     }
 
-    function injectAll(root) {
-      if (!root) return;
-      root.querySelectorAll('*').forEach(el => {
+    // Strip all citation/source markup and return plain text from a shadow-DOM node
+    function extractCleanText(root) {
+      if (!root) return '';
+
+      // Clone so we can mutate without touching the live widget
+      const clone = root.cloneNode(true);
+
+      // Tags that are purely citation/source UI — remove entirely
+      const junkTags = [
+        'ucs-citation-chips', 'ucs-citation-chip', 'ucs-inline-citation',
+        'ucs-answer-citation', 'ucs-answer-footer', 'ucs-search-results',
+        'ucs-search-result', 'ucs-datasource-filters', 'ucs-menu-select',
+        'ucs-show-search-results-button',
+      ];
+      junkTags.forEach(tag => {
+        clone.querySelectorAll(tag).forEach(el => el.remove());
+      });
+
+      // Also strip any <a> links (source links inline in text)
+      clone.querySelectorAll('a').forEach(a => {
+        // Replace link with its text content so the sentence still reads
+        const span = document.createElement('span');
+        span.textContent = a.textContent;
+        a.replaceWith(span);
+      });
+
+      // Strip superscript numbers / badges (common citation pattern)
+      clone.querySelectorAll('sup').forEach(el => el.remove());
+
+      return (clone.textContent || clone.innerText || '').trim();
+    }
+
+    // ── Walk every shadow root depth-first and find the answer text ──────────
+
+    function findAnswerText(root) {
+      if (!root) return null;
+
+      // Look for the known answer container tag first
+      const answerEl = root.querySelector('ucs-answer, ucs-generative-answer, [data-testid="answer"], .answer-text');
+      if (answerEl) {
+        const text = extractCleanText(answerEl.shadowRoot || answerEl);
+        if (text.length > 20) return text;
+      }
+
+      // Fallback: walk all shadow roots looking for substantial text
+      const all = root.querySelectorAll('*');
+      for (const el of all) {
         if (el.shadowRoot) {
-          injectStyle(el.shadowRoot);
-          injectAll(el.shadowRoot);
+          const result = findAnswerText(el.shadowRoot);
+          if (result) return result;
         }
-      });
+      }
+
+      return null;
     }
 
-    function observeShadowRoot(shadowRoot) {
-      if (!shadowRoot || injected.has(shadowRoot)) return;
-      injectStyle(shadowRoot);
+    // ── Wait for answer to appear after a query is submitted ─────────────────
 
-      const obs = new MutationObserver(() => {
-        injectStyle(shadowRoot);
-        shadowRoot.querySelectorAll('*').forEach(el => {
-          if (el.shadowRoot && !injected.has(el.shadowRoot)) {
-            observeShadowRoot(el.shadowRoot);
+    let answerObserver = null;
+    let thinkingBubble = null;
+
+    function waitForAnswer() {
+      // Clear any previous observer
+      if (answerObserver) { answerObserver.disconnect(); answerObserver = null; }
+
+      // Observe the widget shadow root (and nested roots) for DOM changes
+      const widgetRoot = widget.shadowRoot;
+      if (!widgetRoot) return;
+
+      let settled = null;
+
+      answerObserver = new MutationObserver(() => {
+        const text = findAnswerText(widgetRoot);
+        if (!text) return;
+
+        // Debounce — wait 400ms of no changes before treating it as final
+        clearTimeout(settled);
+        settled = setTimeout(() => {
+          answerObserver.disconnect();
+          answerObserver = null;
+
+          if (thinkingBubble) {
+            thinkingBubble.textContent = text;
+            thinkingBubble.classList.remove('thinking');
+            thinkingBubble = null;
           }
-        });
+          sendBtn.disabled = false;
+          input.focus();
+        }, 400);
       });
 
-      obs.observe(shadowRoot, { childList: true, subtree: true });
-    }
+      answerObserver.observe(widgetRoot, { childList: true, subtree: true, characterData: true });
 
-    function init() {
-      const widget = document.querySelector('gen-search-widget');
-      if (!widget || !widget.shadowRoot) return false;
-
-      injectStyle(widget.shadowRoot);
-      injectAll(widget.shadowRoot);
-
-      observeShadowRoot(widget.shadowRoot);
-      widget.shadowRoot.querySelectorAll('*').forEach(el => {
-        if (el.shadowRoot) observeShadowRoot(el.shadowRoot);
-      });
-
-      return true;
-    }
-
-    function openWidget() {
-      const trigger = document.getElementById('searchWidgetTrigger');
-      if (!trigger) return false;
-
-      // Try multiple event types — the Google widget may listen on focus or click
-      trigger.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
-      trigger.dispatchEvent(new FocusEvent('focus', { bubbles: true }));
-      trigger.focus();
-      return true;
-    }
-
-    // Wait for the custom element to be fully defined and upgraded
-    customElements.whenDefined('gen-search-widget').then(() => {
-      const widget = document.querySelector('gen-search-widget');
-
-      // Use a MutationObserver to detect when the shadow root appears
-      let shadowCheckInterval = setInterval(() => {
-        if (widget && widget.shadowRoot) {
-          clearInterval(shadowCheckInterval);
-          init();
-          // Small delay to let the widget finish internal setup before opening
-          setTimeout(openWidget, 300);
-        }
-      }, 50);
-
-      // Hard fallback after 8 seconds
+      // Timeout after 20 seconds
       setTimeout(() => {
-        clearInterval(shadowCheckInterval);
-        openWidget();
-        init();
-      }, 8000);
+        if (answerObserver) {
+          answerObserver.disconnect();
+          answerObserver = null;
+          if (thinkingBubble) {
+            thinkingBubble.textContent = 'Sorry, no response was received. Please try again.';
+            thinkingBubble.classList.remove('thinking');
+            thinkingBubble = null;
+          }
+          sendBtn.disabled = false;
+        }
+      }, 20000);
+    }
+
+    // ── Inject a query into the hidden widget ────────────────────────────────
+
+    function submitQuery(query) {
+      // Type into the hidden trigger input and fire the events the widget expects
+      trigger.value = query;
+      trigger.dispatchEvent(new Event('input', { bubbles: true }));
+      trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true }));
+      trigger.dispatchEvent(new KeyboardEvent('keypress', { key: 'Enter', keyCode: 13, bubbles: true }));
+      trigger.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', keyCode: 13, bubbles: true }));
+    }
+
+    // ── Main send handler ────────────────────────────────────────────────────
+
+    function handleSend() {
+      const query = input.value.trim();
+      if (!query) return;
+
+      input.value = '';
+      sendBtn.disabled = true;
+
+      addBubble(query, 'user');
+      thinkingBubble = addBubble('Thinking…', 'bot thinking');
+
+      waitForAnswer();
+      submitQuery(query);
+    }
+
+    sendBtn.addEventListener('click', handleSend);
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') handleSend(); });
+
+    // ── Initialise widget (open it silently off-screen) ──────────────────────
+
+    customElements.whenDefined('gen-search-widget').then(() => {
+      let attempts = 0;
+      const interval = setInterval(() => {
+        attempts++;
+        if (widget.shadowRoot || attempts >= 100) {
+          clearInterval(interval);
+          // Open the widget dialog (required to activate it) then immediately hide it
+          trigger.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+          trigger.focus();
+        }
+      }, 100);
     });
   </script>
 
